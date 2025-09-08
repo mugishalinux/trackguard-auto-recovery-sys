@@ -9,6 +9,7 @@ import {
     Post,
     Put,
     UseGuards,
+    StreamableFile,
 } from "@nestjs/common";
 import { AuthGuard } from "@nestjs/passport";
 import { ApiBearerAuth, ApiQuery, ApiTags } from "@nestjs/swagger";
@@ -72,7 +73,35 @@ export class ClaimController {
     @Get("/get/rnp/notification/:id")
     async getRnpNotification(@Param("id") id: number) {
         return this.claimService.getClaimsNotification(id);
-    } 
+    }
+    @ApiBearerAuth()
+
+    @UseGuards(JwtAuthGuard)
+    @Get('/exportClaims') // now this returns the Excel file
+    async exportAllClaims(@Request() req): Promise<StreamableFile> {
+        const buffer = await this.claimService.exportClaimsToExcel();
+
+        const fileName = `claims_list_${new Date()
+            .toISOString()
+            .slice(0, 10)}.xlsx`;
+
+        return new StreamableFile(buffer, {
+            disposition: `attachment; filename="${fileName}"`,
+            type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        });
+    }
+    @ApiBearerAuth()
+    @UseGuards(JwtAuthGuard)
+    @Get("/get/created/today")
+    async getClaimsCreatedByToday() {
+        return this.claimService.countTodayClaims();
+    }
+    @ApiBearerAuth()
+    @UseGuards(JwtAuthGuard)
+    @Get("/get/depend/months")
+    async getLast6MonthsClaimsReport() {
+        return this.claimService.getLast6MonthsClaimsReport();
+    }
     @ApiBearerAuth()
     @UseGuards(JwtAuthGuard)
     @Put("transfer")

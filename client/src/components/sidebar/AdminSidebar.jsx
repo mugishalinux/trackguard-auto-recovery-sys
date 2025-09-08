@@ -45,7 +45,7 @@ const AdminSidebar = () => {
 
           {/* Dashboard: clickable only for admins */}
           {isAdmin ? (
-            <Link to="/user" style={{ textDecoration: "none" }}>
+            <Link to="/home" style={{ textDecoration: "none" }}>
               <li>
                 <DashboardIcon className="icon" />
                 <span>Dashboard</span>

@@ -20,7 +20,7 @@ export class VehicleService {
             throw new BadRequestException(`Vehicle with plate number : ${createVehicleDto.plateNumber}  already exist`);
         const vehicle = new Vehicle();
         vehicle.year = createVehicleDto.year;
-        vehicle.plateNumber = createVehicleDto.plateNumber; 
+        vehicle.plateNumber = createVehicleDto.plateNumber;
         vehicle.user = user;
         vehicle.model = createVehicleDto.model;
         vehicle.imagePath = "https://di-enrollment-api.s3.amazonaws.com/toyota/models/2022/corolla/trims/SE.jpg";
@@ -58,7 +58,14 @@ export class VehicleService {
         vehicle.plateNumber = userData.plateNumber;
         vehicle.user = user;
         vehicle.model = userData.model;
-        vehicle.imagePath = userData.imagePath;
+        if (userData.imagePath == "1") {
+            vehicle.imagePath = "https://images.pexels.com/photos/2365572/pexels-photo-2365572.jpeg?_gl=1*1en3dic*_ga*MzkyNjU4ODIwLjE3NTcwMzU5NzI.*_ga_8JE65Q40S6*czE3NTcwMzU5NzEkbzEkZzEkdDE3NTcwMzgwMTckajE0JGwwJGgw";
+        } else if (userData.imagePath == "2") {
+            vehicle.imagePath = "https://images.pexels.com/photos/253096/pexels-photo-253096.jpeg?_gl=1*2ul4oc*_ga*MzkyNjU4ODIwLjE3NTcwMzU5NzI.*_ga_8JE65Q40S6*czE3NTcwMzU5NzEkbzEkZzEkdDE3NTcwMzc5NzIkajU5JGwwJGgw";
+        } else if (userData.imagePath == "3") {
+            vehicle.imagePath = "https://images.pexels.com/photos/100653/pexels-photo-100653.jpeg?_gl=1*8vxon5*_ga*MzkyNjU4ODIwLjE3NTcwMzU5NzI.*_ga_8JE65Q40S6*czE3NTcwMzU5NzEkbzEkZzEkdDE3NTcwMzgwNzckajUzJGwwJGgw";
+        }
+
         try {
             await Vehicle.update(id, vehicle);
             return this.response.updateResponse(id);

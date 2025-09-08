@@ -5,6 +5,7 @@ import { makeStyles } from "@material-ui/core/styles";
 import SearchIcon from "@material-ui/icons/Search";
 import InputAdornment from "@material-ui/core/InputAdornment";
 import { ToastContainer, toast } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
 import { useState, useEffect } from "react";
 import axios from "axios";
 import { BASE_URL } from "../../config/baseUrl";
@@ -18,7 +19,7 @@ import {
 } from "@material-ui/core";
 import { useAuthUser } from "react-auth-kit";
 
-const useStyles = makeStyles((theme) => ({
+const useStyles = makeStyles(() => ({
   header: { height: "70px" },
   searchBox: {
     "& .MuiOutlinedInput-root": {
@@ -50,7 +51,8 @@ const fullName = (u) =>
     : u && u.id
     ? `#${u.id}`
     : "-";
-const safe = (v) => (v === null || v === undefined || v === "" ? "-" : String(v));
+const safe = (v) =>
+  v === null || v === undefined || v === "" ? "-" : String(v);
 const decodeJwtUserId = (token) => {
   try {
     const payload = JSON.parse(atob(token.split(".")[1]));
@@ -58,6 +60,11 @@ const decodeJwtUserId = (token) => {
   } catch {
     return null;
   }
+};
+const getFilenameFromDisposition = (disp) => {
+  if (!disp) return null;
+  const m = /filename\*?=(?:UTF-8''|")?([^;\r\n"]+)/i.exec(disp);
+  return m ? decodeURIComponent(m[1].replace(/"/g, "")) : null;
 };
 
 const ClaimsList = () => {
@@ -77,12 +84,12 @@ const ClaimsList = () => {
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(false);
 
-  // edit-case modal
+  // modals/state
   const [editOpen, setEditOpen] = useState(false);
   const [selectedClaim, setSelectedClaim] = useState(null);
   const [working, setWorking] = useState(false);
+  const [downloading, setDownloading] = useState(false);
 
-  // feedback modal
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [feedbackText, setFeedbackText] = useState("");
   const [feedbackWorking, setFeedbackWorking] = useState(false);
@@ -142,7 +149,8 @@ const ClaimsList = () => {
       await loadClaims();
       closeEditCase();
     } catch (e) {
-      const msg = e?.response?.data?.message || e.message || "Failed to allow tracking.";
+      const msg =
+        e?.response?.data?.message || e.message || "Failed to allow tracking.";
       toast.error(msg);
     } finally {
       setWorking(false);
@@ -162,7 +170,8 @@ const ClaimsList = () => {
       await loadClaims();
       closeEditCase();
     } catch (e) {
-      const msg = e?.response?.data?.message || e.message || "Failed to close case.";
+      const msg =
+        e?.response?.data?.message || e.message || "Failed to close case.";
       toast.error(msg);
     } finally {
       setWorking(false);
@@ -178,11 +187,58 @@ const ClaimsList = () => {
       toast.success("Case deleted.");
       await loadClaims();
     } catch (e) {
-      const msg = e?.response?.data?.message || e.message || "Failed to delete case.";
+      const msg =
+        e?.response?.data?.message || e.message || "Failed to delete case.";
       toast.error(msg);
     }
   };
 
+  // ✅ EXPORT CLAIMS (XLSX download)
+  const handleExportClaims = async () => {
+    try {
+      setDownloading(true);
+
+      let res;
+      try {
+        res = await axios.get(`${BASE_URL}/report/claims.xlsx`, {
+          responseType: "blob",
+          headers: { Authorization: `Bearer ${token}` },
+        });
+      } catch {
+        res = await axios.get(`${BASE_URL}/claim/exportClaims`, {
+          responseType: "blob",
+          headers: { Authorization: `Bearer ${token}` },
+        });
+      }
+
+      const disposition = res.headers["content-disposition"];
+      const filename =
+        getFilenameFromDisposition(disposition) ||
+        `claims_report_${new Date().toISOString().slice(0, 10)}.xlsx`;
+
+      const blob = new Blob([res.data], {
+        type:
+          res.headers["content-type"] ||
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      });
+
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error("Export failed:", error);
+      toast.error("Failed to download claims report.");
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  // ✅ DEFINE submitFeedback (this was missing -> caused "no-undef")
   const submitFeedback = async () => {
     if (!selectedClaim) return;
     try {
@@ -200,7 +256,10 @@ const ClaimsList = () => {
       await loadClaims();
       closeFeedback();
     } catch (e) {
-      const msg = e?.response?.data?.message || e.message || "Failed to submit feedback.";
+      const msg =
+        e?.response?.data?.message ||
+        e.message ||
+        "Failed to submit feedback.";
       toast.error(msg);
     } finally {
       setFeedbackWorking(false);
@@ -235,41 +294,38 @@ const ClaimsList = () => {
 
   // columns
   const columns = [
-    {
-      field: "id",
-      headerName: "ID",
-      width: 80,
-      valueGetter: (params) => params.row.id,
-    },
+    { field: "id", headerName: "ID", width: 80, valueGetter: (p) => p.row.id },
     {
       field: "reporter",
       headerName: "Reporter",
       width: 180,
-      renderCell: (params) => <span>{fullName(params.row.created_by)}</span>,
+      renderCell: (p) => <span>{fullName(p.row.created_by)}</span>,
       sortable: false,
     },
     {
       field: "caseStatus",
       headerName: "Case Status",
       width: 260,
-      renderCell: (params) => {
-        const value = safe(params.row.caseStatus);
+      renderCell: (p) => {
+        const value = safe(p.row.caseStatus);
         const v = String(value).toLowerCase();
         const statusColor = v === "track" ? GREEN : v === "close" ? RED : BLACK;
-
         return (
-          <div style={{ display: "flex", gap: 8, alignItems: "center", paddingLeft: "20px"}}>
+          <div
+            style={{
+              display: "flex",
+              gap: 8,
+              alignItems: "center",
+              paddingLeft: 20,
+            }}
+          >
             <span style={{ color: statusColor, fontWeight: 600 }}>{value}</span>
             {isRIB && (
               <Button
                 size="small"
                 variant="outlined"
-                style={{
-                  textTransform: "none",
-                  borderColor: GREEN,
-                  color: GREEN,
-                }}
-                onClick={() => openEditCase(params.row)}
+                style={{ textTransform: "none", borderColor: GREEN, color: GREEN }}
+                onClick={() => openEditCase(p.row)}
               >
                 Edit Case
               </Button>
@@ -326,18 +382,14 @@ const ClaimsList = () => {
       field: "actions",
       headerName: "Actions",
       width: 280,
-      renderCell: (params) => (
+      renderCell: (p) => (
         <div style={{ display: "flex", gap: 8 }}>
           {isRIB && (
             <Button
               size="small"
               variant="outlined"
-              onClick={() => openFeedback(params.row)}
-              style={{
-                textTransform: "none",
-                borderColor: GREEN,
-                color: GREEN,
-              }}
+              onClick={() => openFeedback(p.row)}
+              style={{ textTransform: "none", borderColor: GREEN, color: GREEN }}
             >
               Feedback
             </Button>
@@ -346,7 +398,7 @@ const ClaimsList = () => {
             size="small"
             variant="outlined"
             color="secondary"
-            onClick={() => deleteCase(params.row)}
+            onClick={() => deleteCase(p.row)}
             style={{ textTransform: "none" }}
           >
             Delete
@@ -362,7 +414,7 @@ const ClaimsList = () => {
       <div className="datatable">
         <ToastContainer />
         <div style={{ marginBottom: 24 }} className="upper-section-trip">
-          <h3 style={{ marginBottom: 12, paddingRight : 50 }}>Claims</h3>
+          <h3 style={{ marginBottom: 12, paddingRight: 50 }}>Claims</h3>
 
           <div className={classes.searchBox}>
             <TextField
@@ -380,6 +432,26 @@ const ClaimsList = () => {
                 ),
               }}
             />
+          </div>
+
+          <div>
+            <button
+              onClick={handleExportClaims}
+              style={{
+                padding: "13px",
+                width: "150px",
+                borderRadius: "7px",
+                marginLeft: "30px",
+                backgroundColor: "#09143c",
+                color: "white",
+                border: "solid 1px #09143c",
+                cursor: downloading ? "not-allowed" : "pointer",
+                opacity: downloading ? 0.6 : 1,
+              }}
+              disabled={downloading}
+            >
+              {downloading ? "Downloading..." : "Download Report"}
+            </button>
           </div>
         </div>
 
@@ -414,11 +486,7 @@ const ClaimsList = () => {
             variant="outlined"
             onClick={allowTrack}
             disabled={working || !isRIB}
-            style={{
-              borderColor: GREEN,
-              color: GREEN,
-              textTransform: "none",
-            }}
+            style={{ borderColor: GREEN, color: GREEN, textTransform: "none" }}
           >
             {working ? "Working…" : "Allow Track"}
           </Button>
@@ -426,11 +494,7 @@ const ClaimsList = () => {
             onClick={closeCase}
             disabled={working || !isRIB}
             variant="contained"
-            style={{
-              backgroundColor: RED,
-              color: "#fff",
-              textTransform: "none",
-            }}
+            style={{ backgroundColor: RED, color: "#fff", textTransform: "none" }}
           >
             {working ? "Working…" : "Close Case"}
           </Button>

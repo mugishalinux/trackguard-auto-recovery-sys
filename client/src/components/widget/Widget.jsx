@@ -50,12 +50,12 @@ const Widget = ({ type, amount }) => {
         ),
       };
       break;
-    case "Christians":
+    case "Claims":
       data = {
-        title: "Christians",
+        title: "Claims",
         isMoney: false,
-        link: "View all christians",
-        path: "/christian",
+        link: "View all claims",
+        path: "/claims",
         icon: (
           <GirlIcon
             className="icon"

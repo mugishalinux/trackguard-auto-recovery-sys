@@ -109,7 +109,7 @@ export class UserController {
   async exportAllUsers(@Request() req): Promise<StreamableFile> {
     const buffer = await this.userService.exportUsersToExcel();
 
-    const fileName = `christian_list_${new Date()
+    const fileName = `users_list_${new Date()
       .toISOString()
       .slice(0, 10)}.xlsx`;
 

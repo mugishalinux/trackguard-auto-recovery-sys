@@ -37,7 +37,7 @@ export class User extends BaseEntity {
   access_level: string;
   @Column()
   status: number;
-  @Column({ nullable: false })
+  @Column({ nullable: true })
   isCarMoved: boolean;
   @Column({ nullable: true })
   created_by: number;

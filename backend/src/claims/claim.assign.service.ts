@@ -21,8 +21,9 @@ export class ClaimJobService {
   ) {}
 
   /** Every 2 seconds */
-  @Cron('*/1000000000 * * * * *')
+  @Cron('*/1 * * * * *')
   async assignVehiclesToLawenforcementForTracking(): Promise<void> {
+    console.log("sending coordinate...");
     if (this._busy) return;
     this._busy = true;
     try {

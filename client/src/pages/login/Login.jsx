@@ -80,12 +80,8 @@ const Login = () => {
 
           setIsLoading(false); // Show the loader
 
-          if (access_level == "rib") {
-            navigate("/claims"); // Redirect to "/home" for non-admin
-          } else if (access_level == "admin") {
-            navigate("/user"); // Redirect to "/home" for non-admin
-          }
 
+          navigate("/home"); // Redirect to "/home" for non-admin
 
         }
       })
